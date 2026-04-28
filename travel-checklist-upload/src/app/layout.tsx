@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { CloudSyncBootstrap } from "@/components/cloud-sync-bootstrap";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -40,6 +41,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} min-h-dvh font-sans antialiased [font-family:var(--font-geist-sans),system-ui,sans-serif]`}
       >
+        <CloudSyncBootstrap />
         {children}
       </body>
     </html>

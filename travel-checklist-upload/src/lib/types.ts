@@ -28,13 +28,18 @@ export type Trip = {
   destinationCountry: string;
   items: ChecklistItem[];
   createdAt: number;
+  updatedAt?: number;
   shareId?: string;
   viewerToken?: string;
   editorToken?: string;
   lastPushedToShareAt?: number;
 };
 
-export type UserSession = { email: string; loggedInAt: number };
+export type UserSession = {
+  userId: string;
+  email: string;
+  loggedInAt: number;
+};
 
 export type ItemFilter = "all" | "open" | "done" | "due_soon";
 

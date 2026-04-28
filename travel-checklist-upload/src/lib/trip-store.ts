@@ -9,8 +9,8 @@ const now = () => Date.now();
 type State = {
   session: UserSession | null;
   trips: Trip[];
-  signIn: (email: string) => void;
-  signOut: () => void;
+  setSession: (session: UserSession | null) => void;
+  replaceTrips: (trips: Trip[]) => void;
   addTrip: (p: {
     name: string;
     template: TripTypeId;
@@ -39,9 +39,8 @@ export const useTripStore = create<State>()(
     (set) => ({
       session: null,
       trips: [],
-      signIn: (email) =>
-        set({ session: { email: email.trim().toLowerCase(), loggedInAt: now() } }),
-      signOut: () => set({ session: null }),
+      setSession: (session) => set({ session }),
+      replaceTrips: (trips) => set({ trips }),
       addTrip: (p) => {
         const id = crypto.randomUUID();
         const items = buildChecklistForTrip(
@@ -62,6 +61,7 @@ export const useTripStore = create<State>()(
               destinationCountry: p.destinationCountry,
               items,
               createdAt: now(),
+              updatedAt: now(),
             },
             ...s.trips,
           ],
@@ -70,12 +70,16 @@ export const useTripStore = create<State>()(
       },
       updateTrip: (id, patch) => {
         set((s) => ({
-          trips: s.trips.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+          trips: s.trips.map((t) =>
+            t.id === id ? { ...t, ...patch, updatedAt: now() } : t
+          ),
         }));
       },
       setItems: (tripId, items) => {
         set((s) => ({
-          trips: s.trips.map((t) => (t.id === tripId ? { ...t, items } : t)),
+          trips: s.trips.map((t) =>
+            t.id === tripId ? { ...t, items, updatedAt: now() } : t
+          ),
         }));
       },
       setItemDone: (tripId, itemId, done) => {
@@ -87,6 +91,7 @@ export const useTripStore = create<State>()(
               items: t.items.map((i) =>
                 i.id === itemId ? touchItem(i, { done }) : i
               ),
+              updatedAt: now(),
             };
           }),
         }));
@@ -100,6 +105,7 @@ export const useTripStore = create<State>()(
               items: t.items.map((i) =>
                 i.id === itemId ? touchItem(i, patch) : i
               ),
+              updatedAt: now(),
             };
           }),
         }));
@@ -115,7 +121,7 @@ export const useTripStore = create<State>()(
               done: false,
               updatedAt: now(),
             };
-            return { ...t, items: [n, ...t.items] };
+            return { ...t, items: [n, ...t.items], updatedAt: now() };
           }),
         }));
       },
@@ -136,7 +142,7 @@ export const useTripStore = create<State>()(
           trips: s.trips.map((t) => {
             if (t.id !== tripId) return t;
             const merged = mergeChecklistItems(t.items, remote);
-            return { ...t, items: merged };
+            return { ...t, items: merged, updatedAt: now() };
           }),
         }));
       },

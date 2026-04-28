@@ -1,10 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { putShareBodySchema } from "@/lib/share-dto";
-import { readShare, roleForToken, writeShare } from "@/lib/share-storage";
+import { getSupabaseService } from "@/lib/supabase-server";
+import {
+  readShare,
+  roleForToken,
+  writeShare,
+  type StoredShare,
+} from "@/lib/share-storage";
 
 export const runtime = "nodejs";
 
 type Ctx = { params: { id: string } };
+
+function fromDbRow(data: Record<string, unknown>): StoredShare {
+  return {
+    id: String(data.id),
+    tripName: String(data.trip_name),
+    items: ((data.items as StoredShare["items"]) ?? []) as StoredShare["items"],
+    viewerToken: String(data.viewer_token),
+    editorToken: String(data.editor_token),
+    createdAt: Date.parse(String(data.created_at)) || Date.now(),
+    updatedAt: Date.parse(String(data.updated_at)) || Date.now(),
+  };
+}
 
 export async function GET(_req: NextRequest, { params }: Ctx) {
   const id = params.id;
@@ -12,7 +30,16 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
   if (!token) {
     return NextResponse.json({ error: "Missing token" }, { status: 400 });
   }
-  const share = await readShare(id);
+  const sb = getSupabaseService();
+  let share: StoredShare | null = null;
+  if (sb) {
+    const { data } = await sb.from("shares").select("*").eq("id", id).maybeSingle();
+    if (data) {
+      share = fromDbRow(data as Record<string, unknown>);
+    }
+  } else {
+    share = await readShare(id);
+  }
   if (!share) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -44,7 +71,16 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
       { status: 400 }
     );
   }
-  const share = await readShare(id);
+  const sb = getSupabaseService();
+  let share: StoredShare | null = null;
+  if (sb) {
+    const { data } = await sb.from("shares").select("*").eq("id", id).maybeSingle();
+    if (data) {
+      share = fromDbRow(data as Record<string, unknown>);
+    }
+  } else {
+    share = await readShare(id);
+  }
   if (!share) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
@@ -54,12 +90,29 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
       { status: 403 }
     );
   }
-  const next: typeof share = {
+  const next: StoredShare = {
     ...share,
-    items: parsed.data.items as typeof share.items,
+    items: parsed.data.items as StoredShare["items"],
     tripName: parsed.data.tripName ?? share.tripName,
     updatedAt: Date.now(),
   };
-  await writeShare(next);
+  if (sb) {
+    const { error } = await sb
+      .from("shares")
+      .update({
+        trip_name: next.tripName,
+        items: next.items,
+        updated_at: new Date(next.updatedAt).toISOString(),
+      })
+      .eq("id", id);
+    if (error) {
+      return NextResponse.json(
+        { error: `Share DB update failed: ${error.message}` },
+        { status: 500 }
+      );
+    }
+  } else {
+    await writeShare(next);
+  }
   return NextResponse.json({ ok: true, updatedAt: next.updatedAt });
 }

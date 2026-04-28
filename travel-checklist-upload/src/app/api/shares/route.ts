@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createShareBodySchema } from "@/lib/share-dto";
+import { getSupabaseService } from "@/lib/supabase-server";
 import {
   newShareId,
   newShareTokens,
@@ -35,7 +36,27 @@ export async function POST(req: NextRequest) {
     createdAt: t,
     updatedAt: t,
   };
-  await writeShare(data);
+  const sb = getSupabaseService();
+  if (sb) {
+    const { error } = await sb.from("shares").insert({
+      id: data.id,
+      trip_name: data.tripName,
+      items: data.items,
+      viewer_token: data.viewerToken,
+      editor_token: data.editorToken,
+      created_at: new Date(data.createdAt).toISOString(),
+      updated_at: new Date(data.updatedAt).toISOString(),
+    });
+    if (error) {
+      return NextResponse.json(
+        { error: `Share DB insert failed: ${error.message}` },
+        { status: 500 }
+      );
+    }
+  } else {
+    // fallback for local dev without service role key
+    await writeShare(data);
+  }
   return NextResponse.json({
     shareId: id,
     viewerToken: data.viewerToken,
