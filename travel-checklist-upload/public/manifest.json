@@ -1,0 +1,18 @@
+{
+  "name": "Trip Checklist",
+  "short_name": "TripCheck",
+  "description": "Pre-trip checklists, visa hints, and shared planning.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0c1222",
+  "theme_color": "#0ea5e9",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ]
+}
